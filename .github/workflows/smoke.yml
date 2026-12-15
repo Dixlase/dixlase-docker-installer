@@ -411,6 +411,135 @@ jobs:
           docker run --rm -v "$PWD:/work" alpine rm -rf /work/html 2>/dev/null || true
           rm -rf html 2>/dev/null || true
 
+  # The README's second way in: "Code" -> "Download ZIP", unpack, ./setup.sh.
+  # Every other job starts from actions/checkout, which is a git checkout, so
+  # until #104 nothing checked that the archive keeps the scripts' executable
+  # bit and LF endings, or that setup.sh copes with no .git at the installer's
+  # root. This job downloads GitHub's archive of the commit under test, the
+  # same file the button serves, and installs from it with no credentials.
+  smoke-zip:
+    name: End-to-end setup from the repository ZIP
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      # A pull request's own head, not the merge commit actions/checkout would
+      # use: the merge commit is not something a reader can download.
+      - name: Download and unpack the repository ZIP
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -e
+          dest="$RUNNER_TEMP/zip-install"
+          mkdir -p "$dest"
+          curl -fsSL --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/installer.zip" \
+            "https://github.com/$REPO/archive/$SHA.zip"
+          unzip -q "$RUNNER_TEMP/installer.zip" -d "$dest"
+          root=$(find "$dest" -mindepth 1 -maxdepth 1 -type d)
+          test "$(printf '%s\n' "$root" | wc -l)" -eq 1
+          echo "Unpacked into $root"
+          echo "ZIP_ROOT=$root" >> "$GITHUB_ENV"
+
+      - name: Assert the archive is what the README describes
+        working-directory: ${{ env.ZIP_ROOT }}
+        run: |
+          set -e
+          if [ -e .git ]; then
+            echo "The archive carries a .git; this job would not test the ZIP path." >&2
+            exit 1
+          fi
+          if [ -e .env ]; then
+            echo "The archive already carries a .env." >&2
+            exit 1
+          fi
+          test -f setup.sh
+          not_exec=$(find . -name '*.sh' ! -perm -u+x)
+          if [ -n "$not_exec" ]; then
+            echo "These scripts lost their executable bit in the ZIP:" >&2
+            echo "$not_exec" >&2
+            exit 1
+          fi
+          crlf=$(grep -rIl $'\r' . || true)
+          if [ -n "$crlf" ]; then
+            echo "These files have CRLF endings in the ZIP:" >&2
+            echo "$crlf" >&2
+            exit 1
+          fi
+          echo "OK: no .git, no .env, every script executable, LF endings throughout."
+
+      - name: Run setup.sh from the unpacked ZIP with no credentials
+        working-directory: ${{ env.ZIP_ROOT }}
+        env:
+          GITHUB_TOKEN: ''
+          GH_TOKEN: ''
+          COMPOSER_AUTH: ''
+        run: |
+          set -o pipefail
+          ./setup.sh 2>&1 | tee /tmp/setup-zip.log
+
+      # setup.sh writes .env from .env.example, and it still clones core into
+      # html/ with git: a ZIP replaces only the installer's own checkout.
+      - name: Assert setup generated .env and cloned core
+        working-directory: ${{ env.ZIP_ROOT }}
+        run: |
+          set -e
+          test -f .env
+          test -f html/VERSION
+          git -C html -c "safe.directory=$PWD/html" rev-parse --verify HEAD >/dev/null
+          echo "OK: .env generated, html/ is a git checkout of core at $(tr -d '\r\n' < html/VERSION)."
+
+      - name: Bootstrap html/.env for smoke test (temporary)
+        working-directory: ${{ env.ZIP_ROOT }}
+        run: |
+          set -e
+          docker compose exec -T dixlase.test sh -c '
+            set -e
+            cp /var/www/html/.env.example /var/www/html/.env
+            sed -i.bak \
+              -e "s|^DB_HOST=.*|DB_HOST=mysql|" \
+              -e "s|^DB_DATABASE=.*|DB_DATABASE=dixlase|" \
+              -e "s|^DB_USERNAME=.*|DB_USERNAME=dixlase|" \
+              -e "s|^DB_PASSWORD=.*|DB_PASSWORD=dixlase|" \
+              -e "s|^APP_DEBUG=.*|APP_DEBUG=true|" \
+              /var/www/html/.env
+            rm -f /var/www/html/.env.bak
+            chown www-data:www-data /var/www/html/.env
+          '
+          docker compose exec -T dixlase.test php artisan key:generate --force
+          docker compose exec -T dixlase.test php artisan config:clear
+
+      - name: Smoke check — curl http://localhost:40080/
+        run: |
+          set -e
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:40080/ || true)
+            if [ -n "$code" ] && [ "$code" != "000" ] && [ "$code" -lt 500 ]; then
+              echo "OK: CMS responded with HTTP $code (attempt $i)"
+              exit 0
+            fi
+            echo "Attempt $i: HTTP $code (not ready), waiting..."
+            sleep 4
+          done
+          echo "CMS did not respond with a non-5xx status within the time budget."
+          exit 1
+
+      - name: setup.sh log (on failure)
+        if: failure()
+        run: tail -n 200 /tmp/setup-zip.log || true
+
+      - name: Container logs (on failure)
+        if: failure() && env.ZIP_ROOT != ''
+        working-directory: ${{ env.ZIP_ROOT }}
+        run: docker compose logs --tail 200
+
+      - name: Tear down
+        if: always() && env.ZIP_ROOT != ''
+        working-directory: ${{ env.ZIP_ROOT }}
+        run: |
+          docker compose down -v 2>/dev/null || true
+          docker run --rm -v "$PWD:/work" alpine rm -rf /work/html 2>/dev/null || true
+
   # The update path, which neither job above touches: they install and stop.
   # update.sh is what an operator runs repeatedly, against a site that already
   # holds their content, so a break there costs more than a break in a fresh
