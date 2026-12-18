@@ -8,6 +8,27 @@ A release is cut when behaviour on your machine changes (`setup.sh`, `update.sh`
 
 To update the installer itself, run `git pull` in its directory, then follow the upgrade notes of every release you skipped. `./update.sh` updates Dixlase core in `html/`, not the installer.
 
+## [0.1.16] — 2026-12-18
+
+### Fixed
+
+- The octane profile's image is built on `dunglas/frankenphp:1.14.2-php8.3`, which carries PHP 8.3.38. It was pinned to `1.13.5-php8.3` (PHP 8.3.36), so a stack running the octane profile lacked the fixes of PHP's security releases of 2026-11-19 and 2026-12-17, and `./update.sh --rebuild` could not move it, because the pin is deliberate. A comment above the `FROM` line now says the pin moves after every PHP security release, and the README and SECURITY files say the octane image is the one a rebuild does not move. The default php-fpm stack is unaffected: it is built from `php:8.3-fpm`, which a rebuild moves (#106).
+
+### Changed (docs)
+
+- The SECURITY files name the database image the compose file actually uses, `mariadb:12.3` (chosen by `DB_IMAGE`), instead of `mariadb:latest`, and say that a rebuild takes the newest patch release of each image's line (#100).
+- The troubleshooting command that replaces the integrity baseline passes `--reason` as well as `--force`, which core v0.2.18 and later require; core v0.2.17 and earlier take `--force` alone (#102).
+
+### Changed (CI)
+
+- A fifth end-to-end job installs from GitHub's ZIP of the commit under test, the way a user who downloads the repository does: it checks that the tree has no `.git` and no `.env`, that every script is executable and no file has CRLF line endings, then runs `./setup.sh` with no credentials and probes the site (#104).
+
+### Upgrade notes
+
+**Nothing to do for the default php-fpm stack** beyond what every PHP security release asks: `./update.sh --rebuild` builds the app and `cron` images again from the current `php:8.3-fpm`, which carries PHP 8.3.38 since 2026-12-17.
+
+**If you run the octane profile**, `git pull` the installer first, then run `./update.sh --rebuild`; it rebuilds the octane image from the new pin. `./update.sh` prints the PHP the site is on at the end.
+
 ## [0.1.15] — 2026-11-09
 
 ### Added
