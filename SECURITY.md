@@ -246,6 +246,11 @@ prints the PHP the site is on at the end. The services that use an upstream imag
 directly (`mariadb`, `nginx`, `adminer`, `mailpit`, `redis`) move with
 `docker compose pull && docker compose up -d`.
 
+The octane profile's image does not follow a floating tag: `Dockerfile.frankenphp` pins a
+FrankenPHP release, and `--rebuild` keeps the PHP that release carries. The pin is moved in
+a release of this installer after each PHP security release, so update the installer before
+rebuilding a stack that runs the octane profile.
+
 ## Safe Harbor for Security Research
 
 We support good-faith security research and will not pursue legal action against

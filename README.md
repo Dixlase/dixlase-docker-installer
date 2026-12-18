@@ -378,6 +378,10 @@ is rebuilt anyway — the Debian packages and the PHP extensions included — so
 for rebuilding them when it has **not** moved. Every `update.sh` run prints the PHP the site
 is on at the end, so a run without `--rebuild` still says what is there.
 
+The octane profile's image is the exception: `Dockerfile.frankenphp` pins a FrankenPHP
+release, so `--rebuild` rebuilds it from the same PHP. That pin moves in a release of this
+installer; update the installer first, then run `--rebuild`.
+
 ### Moving the database to a newer MariaDB
 
 The database image is pinned to a MariaDB LTS line, `mariadb:12.3` by default. Patch releases

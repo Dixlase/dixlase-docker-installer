@@ -17,7 +17,8 @@
 # upgrade nobody asked for. The PHP line matches the php-fpm image, because
 # vendor/ is shared through the html/ bind mount and was installed against
 # that line.
-FROM dunglas/frankenphp:1.13.5-php8.3
+# A rebuild never moves this pin, so move it after every PHP security release.
+FROM dunglas/frankenphp:1.14.2-php8.3
 
 # Install system packages. Only what the extensions below need to build --
 # this image serves requests and runs nothing else, so composer, Node and the
