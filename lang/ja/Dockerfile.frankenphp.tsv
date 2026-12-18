@@ -45,3 +45,4 @@ pecl install redis-$REDIS_VERSION failed (attempt $attempt of 3).	pecl install r
 pecl.php.net did not serve redis-$REDIS_VERSION; building that version from its GitHub tag instead.	pecl.php.net から redis-$REDIS_VERSION を取得できません。同じ版を GitHub のタグからビルドします。
 Neither pecl.php.net nor github.com served phpredis $REDIS_VERSION.	pecl.php.net も github.com も phpredis $REDIS_VERSION を返しませんでした。
 An ordinary build reaches both, so run the build again once they answer.	通常のビルドはどちらにも到達します。応答が戻ったらビルドをやり直してください。
+# A rebuild never moves this pin, so move it after every PHP security release.	# 作り直してもこの固定は動かないので、PHP のセキュリティリリースのたびに動かす。
