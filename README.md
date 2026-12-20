@@ -119,7 +119,7 @@ All host-side ports and DB credentials can be overridden via `.env` (root). Edit
 HTTPS=false                  # set to true to use TLS with a self-signed cert
 VITE=false                   # set to true to start the Vite dev server (= --dev)
 REDIS=false                  # set to true to start the Redis container
-CRON=true                    # run Laravel's scheduler every minute
+CRON=true                    # run Laravel's scheduler every minute, once installed
 TOOLS=true                   # start Adminer and Mailpit (127.0.0.1 only)
 CONTAINER_PREFIX=dixlase     # name containers <prefix>-app, <prefix>-mysql, ...
 COMPOSE_PROJECT_NAME=dixlase # group label in Docker Desktop / `docker compose ls`

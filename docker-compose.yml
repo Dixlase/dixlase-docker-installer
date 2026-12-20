@@ -239,12 +239,23 @@ services:
     # root-owned, and a later web request (www-data) appending to that same
     # file fails with "Permission denied" — which can abort a web-triggered
     # core update. Redirect inside the su so cron.log is www-data-owned too.
+    #
+    # Skip the tick until html/.env says INSTALLED=true, which core writes
+    # when an install finishes (the wizard and dls:install both get there).
+    # Before that the scheduler has no database: .env still points at
+    # 127.0.0.1, then the tables do not exist yet, and every tick would leave
+    # a database error in laravel.log while nothing has any work to do (#110).
+    # The file is read on every tick, so the scheduler starts on its own
+    # within a minute of the install, with no restart. ($$ is compose's
+    # escape for a literal $.)
     command:
       - sh
       - -c
       - |
         while :; do
-          su www-data -s /bin/sh -c 'php /var/www/html/artisan schedule:run --no-interaction >> /var/www/html/storage/logs/cron.log 2>&1' || true
+          if grep -Eqs '^INSTALLED="?true"?[[:space:]]*$$' /var/www/html/.env; then
+            su www-data -s /bin/sh -c 'php /var/www/html/artisan schedule:run --no-interaction >> /var/www/html/storage/logs/cron.log 2>&1' || true
+          fi
           sleep 60
         done
 

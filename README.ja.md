@@ -124,7 +124,7 @@ Docker Compose の `dev` プロファイルで `vite` コンテナを追加起�
 HTTPS=false                  # true にすると自己署名証明書での TLS が有効になる
 VITE=false                   # true にすると Vite dev サーバーを起動 (= --dev)
 REDIS=false                  # true にすると Redis コンテナを起動する
-CRON=true                    # Laravel のスケジューラを毎分実行する
+CRON=true                    # インストール後、Laravel のスケジューラを毎分実行する
 TOOLS=true                   # Adminer と Mailpit を起動する (127.0.0.1 のみ)
 CONTAINER_PREFIX=dixlase     # コンテナ名を <prefix>-app, <prefix>-mysql, ... にする
 COMPOSE_PROJECT_NAME=dixlase # Docker Desktop や `docker compose ls` でのグループ名

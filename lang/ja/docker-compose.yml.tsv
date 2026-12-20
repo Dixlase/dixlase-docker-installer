@@ -127,3 +127,11 @@
 # FrankenPHP worker stub in there on the first start.	# そこへコピーするから。
 html/ has no laravel/octane, so there is no worker to start.	html/ に laravel/octane がないため、起動する worker がありません。
 This needs a core that carries it; see README.md.	これを同梱するコアが必要です。README.md を参照してください。
+# Skip the tick until html/.env says INSTALLED=true, which core writes	# html/.env が INSTALLED=true になるまで、その回を飛ばす。この値はインストールが
+# when an install finishes (the wizard and dls:install both get there).	# 終わったときにコアが書く(ウィザードも dls:install もそこに至る)。
+# Before that the scheduler has no database: .env still points at	# それまでスケジューラにはデータベースが無い: .env はまだ 127.0.0.1 を
+# 127.0.0.1, then the tables do not exist yet, and every tick would leave	# 指し、その後はテーブルがまだ無いので、することが何も無いのに毎回
+# a database error in laravel.log while nothing has any work to do (#110).	# laravel.log にデータベースのエラーを残すことになる(#110)。
+# The file is read on every tick, so the scheduler starts on its own	# ファイルは毎回読むので、インストールから 1 分以内に、再起動なしで
+# within a minute of the install, with no restart. ($$ is compose's	# スケジューラが自分で動き始める。($$ は compose で
+# escape for a literal $.)	# リテラルの $ を書くためのエスケープ。)
