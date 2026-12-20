@@ -260,7 +260,7 @@ Built-assets mode (no Vite dev server)	ビルド済みアセットモード (Vit
     Laravel builds asset URLs from APP_URL, so pages will load but	    Laravel は APP_URL からアセットの URL を組み立てるため、ページは開けても
     their CSS and JS will not. Set APP_URL in html/.env to the line	    CSS と JS が読み込めません。html/.env の APP_URL を上の行に合わせ (TLS で
     above (and FORCE_SSL=true when serving over TLS), then run:	    配信する場合は FORCE_SSL=true も)、次を実行してください:
-      docker compose exec dixlase.test php artisan config:clear	      docker compose exec dixlase.test php artisan config:clear
+      docker compose exec -u www-data dixlase.test php artisan config:clear	      docker compose exec -u www-data dixlase.test php artisan config:clear
     Leave it as it is if a reverse proxy in front owns that URL.	    前段のリバースプロキシがその URL を持っている場合はそのままで構いません。
   ----------------------------------------------------------------	  ----------------------------------------------------------------
 # `up -d` starts what the active profiles name; it does not stop a container	# `up -d` が起動するのは有効なプロファイルが指すものだけで、フラグを off にした

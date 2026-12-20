@@ -260,7 +260,7 @@ Built-assets mode (no Vite dev server)	Built-assets mode (no Vite dev server)
     Laravel builds asset URLs from APP_URL, so pages will load but	    Laravel builds asset URLs from APP_URL, so pages will load but
     their CSS and JS will not. Set APP_URL in html/.env to the line	    their CSS and JS will not. Set APP_URL in html/.env to the line
     above (and FORCE_SSL=true when serving over TLS), then run:	    above (and FORCE_SSL=true when serving over TLS), then run:
-      docker compose exec dixlase.test php artisan config:clear	      docker compose exec dixlase.test php artisan config:clear
+      docker compose exec -u www-data dixlase.test php artisan config:clear	      docker compose exec -u www-data dixlase.test php artisan config:clear
     Leave it as it is if a reverse proxy in front owns that URL.	    Leave it as it is if a reverse proxy in front owns that URL.
   ----------------------------------------------------------------	  ----------------------------------------------------------------
 # `up -d` starts what the active profiles name; it does not stop a container	# `up -d` starts what the active profiles name; it does not stop a container

@@ -104,7 +104,7 @@ Updating html/ from GitHub...	GitHub から html/ を更新中...
 # through core, which knows how to replace a downloaded tree.	# コア側の機能で更新する。
   html/ is not a git checkout, so there is nothing to pull.	  html/ は git チェックアウトではないため、pull するものがありません。
   An install expanded from a release ZIP looks like this. Update it through core:	  リリース ZIP を展開したインストールはこの形です。コア側の機能で更新してください:
-    docker compose exec dixlase.test php artisan dls:core:update	    docker compose exec dixlase.test php artisan dls:core:update
+    docker compose exec -u www-data dixlase.test php artisan dls:core:update	    docker compose exec -u www-data dixlase.test php artisan dls:core:update
 # setup.sh hands html/ to www-data so the install wizard can write there,	# setup.sh は install ウィザードが書き込めるよう html/ を www-data に渡すため、
 # so git sees a worktree owned by another user and refuses it with	# git からは他ユーザー所有の作業ツリーに見え、
 # "detected dubious ownership in repository". Allow this one path for	# "detected dubious ownership in repository" として拒否される。運用者のグローバル
