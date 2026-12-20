@@ -892,6 +892,158 @@ jobs:
           docker run --rm -v "$PWD:/work" alpine rm -rf /work/html 2>/dev/null || true
           rm -rf html 2>/dev/null || true
 
+  # The admin panel's update path, on the OS where file ownership is real.
+  #
+  # Everything a core update writes — the integrity baseline, the snapshot
+  # directory, bootstrap/cache, composer.local.json — depends on ownership,
+  # and php-fpm and the update both run as www-data. Docker Desktop on macOS
+  # cannot show whether that works: its bind mount reports every path as
+  # root:root, enforces nothing, and the container's PHP runs as root, so a
+  # successful update there proves nothing about a www-data that cannot write.
+  # smoke-update runs on Linux but moves core with update.sh (git), which
+  # writes none of those files through PHP. This job runs dls:core:update as
+  # www-data, the way the panel's detached process does (#115).
+  smoke-core-update:
+    name: Core update as www-data, from the previous release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout installer (no persisted credentials)
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Resolve core's newest and previous release tags
+        run: |
+          set -e
+          tags=$(git ls-remote --tags --refs https://github.com/Dixlase/dixlase-core.git \
+            | awk '{print $2}' | sed 's|refs/tags/||' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sed 's/^v//' | sort -t. -k1,1n -k2,2n -k3,3n | sed 's/^/v/')
+          newest=$(printf '%s\n' "$tags" | tail -n 1)
+          previous=$(printf '%s\n' "$tags" | tail -n 2 | head -n 1)
+          if [ -z "$previous" ] || [ "$newest" = "$previous" ]; then
+            echo "This job needs two release tags to update between; core has:" >&2
+            printf '%s\n' "$tags" >&2
+            exit 1
+          fi
+          echo "NEWEST_TAG=$newest" >> "$GITHUB_ENV"
+          echo "PREVIOUS_TAG=$previous" >> "$GITHUB_ENV"
+          echo "updating $previous -> $newest"
+
+      - name: Run setup.sh with the previous release
+        run: |
+          set -o pipefail
+          ./setup.sh "$PREVIOUS_TAG" 2>&1 | tee /tmp/setup-previous.log
+
+      # On Linux the bind mount keeps real uids, so this is where setup.sh's
+      # chown is either visible or not. php-fpm's pool user is read from the
+      # running configuration rather than assumed.
+      - name: Assert html/ belongs to the user php-fpm runs as
+        run: |
+          set -e
+          pool_user=$(docker compose exec -T dixlase.test php-fpm -tt 2>&1 \
+            | sed -n 's/.*\buser = \([^ ]*\).*/\1/p' | head -n 1)
+          echo "php-fpm pool user: ${pool_user:-(not found)}"
+          test "$pool_user" = "www-data"
+          for path in /var/www/html /var/www/html/storage /var/www/html/bootstrap/cache /var/www/html/public; do
+            owner=$(docker compose exec -T dixlase.test stat -c %U "$path" | tr -d '\r')
+            echo "$path: $owner"
+            test "$owner" = "www-data"
+          done
+          echo "OK: html/ belongs to www-data on the host's real uids."
+
+      # The same command-line install as smoke-update, for the same reason:
+      # dls:core:update needs the rows an install writes. The admin path
+      # segment is an obviously invented CI value and the password is
+      # generated here; the stack is destroyed in the teardown.
+      - name: Install Dixlase from the command line
+        run: |
+          set -e
+          docker compose exec -T \
+            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9" \
+            dixlase.test php artisan dls:install \
+              --no-interaction --force \
+              --site-name="Smoke test" \
+              --admin-name=ciadmin \
+              --admin-display-name="CI" \
+              --admin-email=ci@example.invalid \
+              --url=localhost:40080 \
+              --admin-url=admin-ci \
+              --app-env=local \
+              --timezone=UTC \
+              --locale=en \
+              --db=mysql \
+              --db-host=mysql \
+              --db-port=3306 \
+              --db-database=dixlase \
+              --db-username=dixlase \
+              --db-password=dixlase
+          docker compose exec -T dixlase.test chown www-data:www-data /var/www/html/.env
+
+      - name: Integrity scan before the update
+        run: |
+          docker compose exec -T -u www-data -e HOME=/tmp dixlase.test \
+            php artisan dls:integrity:scan --scope=core
+
+      - name: Update core to the newest release as www-data
+        run: |
+          set -o pipefail
+          docker compose exec -T -u www-data -e HOME=/tmp dixlase.test \
+            php artisan dls:core:update --to="${NEWEST_TAG#v}" --force 2>&1 | tee /tmp/core-update.log
+
+      - name: Assert the update landed and kept what it owns
+        run: |
+          set -e
+          version=$(tr -d '\r\n' < html/VERSION)
+          echo "html/VERSION: $version"
+          test "$version" = "${NEWEST_TAG#v}"
+          baseline=/var/www/html/storage/app/dixlase/security/core_hashes.json
+          owner=$(docker compose exec -T dixlase.test stat -c %U "$baseline" | tr -d '\r')
+          echo "$baseline: $owner"
+          test "$owner" = "www-data"
+          echo "OK: core moved $PREVIOUS_TAG -> $NEWEST_TAG and the baseline belongs to www-data."
+
+      # The scan compares the tree with the baseline the update rewrote. If
+      # www-data could not write it, the baseline still describes the previous
+      # release and every file the update changed shows up as modified.
+      - name: Integrity scan after the update
+        run: |
+          docker compose exec -T -u www-data -e HOME=/tmp dixlase.test \
+            php artisan dls:integrity:scan --scope=core
+
+      - name: Smoke check — the site still answers after the update
+        run: |
+          set -e
+          status=$(curl -s -o /tmp/after.html -w '%{http_code}' http://localhost:40080/)
+          echo "HTTP $status, $(wc -c < /tmp/after.html) bytes"
+          case "$status" in
+            5*|000) echo "The site does not answer after the update." >&2; exit 1 ;;
+          esac
+
+      - name: Show running containers
+        if: always()
+        run: docker compose ps
+
+      - name: Update and setup logs (on failure)
+        if: failure()
+        run: |
+          tail -n 120 /tmp/core-update.log 2>/dev/null || true
+          tail -n 60 /tmp/setup-previous.log 2>/dev/null || true
+
+      - name: Laravel storage log (on failure)
+        if: failure()
+        run: |
+          docker compose exec -T dixlase.test sh -c 'tail -n 200 storage/logs/laravel.log 2>/dev/null || echo "(no laravel.log)"' || true
+
+      - name: Tear down
+        if: always()
+        run: |
+          docker compose down -v 2>/dev/null || true
+          docker run --rm -v "$PWD:/work" alpine rm -rf /work/html 2>/dev/null || true
+          rm -rf html 2>/dev/null || true
+
   # The runtime the other three jobs never exercise. #93 asks for a job that
   # installs, serves the front page and runs the update under FrankenPHP
   # worker mode, and #98 is what happens without one: a fresh install with
