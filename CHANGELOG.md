@@ -8,6 +8,31 @@ A release is cut when behaviour on your machine changes (`setup.sh`, `update.sh`
 
 To update the installer itself, run `git pull` in its directory, then follow the upgrade notes of every release you skipped. `./update.sh` updates Dixlase core in `html/`, not the installer.
 
+## [0.1.17] — 2026-12-21
+
+### Fixed
+
+- `setup.sh` and `update.sh` install core's dependencies with `--no-dev`, the way core's release ZIP is built. A plain `composer install` added `require-dev`, and because a core update from the admin panel swaps `vendor/` for the release's own, the first update silently removed PHPUnit, Pint, Faker and the rest — and a rollback did not bring them back. A development-shaped stack still gets them: Vite mode (`--dev` or `VITE=true`), and `DIXLASE_RUNTIME=octane`, which needs `laravel/octane` from core's `require-dev` to start at all. Each script prints which it chose and why (#112).
+- `setup.sh` starts nginx at the end of the run, after the frontend assets are built and `html/` has changed hands, instead of in step [4/6] with everything else. The site used to answer during the minutes before the Vite manifest existed, so anyone who opened it early got Laravel's exception page instead of the install wizard. Holding it back also replaces the restart that used to refresh the bind mount on macOS (#116).
+- The `cron` container skips its tick until `html/.env` says `INSTALLED=true`. It ran `schedule:run` every minute from the moment the stack came up, and until the install finished the scheduler had no database, so every tick left an error in the log — first a refused connection, then a missing `dls_cache` table. The file is read on every tick, so the scheduler starts on its own within a minute of the install finishing, with no restart (#111).
+
+### Changed (docs)
+
+- The READMEs say that `./update.sh` updates core on an installation made from the repository ZIP as well. It works on `html/.git`, which `setup.sh` clones however the installer itself was obtained. What a ZIP install cannot do is update the installer, which moves by unpacking a newer ZIP over the directory — it carries no `.env`, `html/` or `mysql/` — or by switching to `git clone` (#113).
+- The READMEs say when Composer's development packages are installed, and how to install them again; a core update leaves `vendor/` without them whatever the mode (#112).
+
+### Changed (CI)
+
+- A sixth end-to-end job takes the admin panel's core-update path on Linux, which is the only host that shows whether it works: Docker Desktop on macOS reports every bind-mounted path as `root:root` and runs PHP as root. It installs core's previous release, checks that `html/`, `storage/`, `bootstrap/cache` and `public/` belong to php-fpm's pool user, installs the site with `dls:install`, and updates to the newest release as `www-data`. It asserts that `VERSION` moved, that the integrity baseline is still owned by `www-data`, that `dls:integrity:scan` passes before and after, and that the site still answers (#117).
+- The smoke jobs assert that a default install and an update carry no `vendor/phpunit/phpunit`, and that the octane job still carries `laravel/octane`; the anonymous job asserts that nginx started after the Vite manifest was written; the update job asserts that the scheduler has not run before `dls:install` and does run within 150 s after it (#112, #116, #111).
+
+### Upgrade notes
+
+**A default install no longer carries Composer's development packages.** Nothing to do if you only run the site. If you run PHPUnit, Pint or Faker against `html/`, install them again with `docker compose exec dixlase.test composer install`. Note that this is not a change in what survives an update: a core update from the admin panel replaces `vendor/` with the release's own either way, so they always have to be installed again afterwards.
+
+**If you run FrankenPHP worker mode, set `DIXLASE_RUNTIME=octane` in `.env` before running `./setup.sh` or `./update.sh`.** `laravel/octane` lives in core's `require-dev`, so it arrives only when the script can see that the stack is development-shaped. A stack switched to `octane` after an install that ran with `--no-dev` has no worker to start — the octane container says so and exits. Set the key and run `./update.sh` again, and the dependency arrives with it. Worker mode remains development-only.
+
+**Nothing to do for the other two fixes.** The scheduler starts itself within a minute of the install finishing, and nginx now waits for the assets on its own.
 ## [0.1.16] — 2026-12-18
 
 ### Fixed
