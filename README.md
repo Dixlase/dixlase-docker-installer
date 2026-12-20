@@ -44,8 +44,11 @@ is in git. `./update.sh` moves such an install to the next release; see [Updatin
 
 Prefer a download over `git`? Grab the repository ZIP from GitHub ("Code" -> "Download
 ZIP"), unpack it, and run `./setup.sh` in the unpacked directory — the scripts keep their
-executable bit, and `.env` is generated from `.env.example` on first run. Only `./update.sh`
-needs a git checkout; a ZIP install updates core from the admin panel instead.
+executable bit, and `.env` is generated from `.env.example` on first run. `setup.sh` still
+clones core into `html/`, so `./update.sh` updates core exactly as it does for a cloned
+installer. What the unpacked directory cannot do is update the installer itself, because it
+has no `.git`. To move to a newer installer, unpack its ZIP over the directory — the archive
+carries no `.env`, `html/` or `mysql/`, so the install keeps them — or switch to `git clone`.
 
 The first run takes several minutes (it clones core, installs PHP and JS dependencies and
 builds the theme). Wait until `setup.sh` prints the site URL: the site answers before the
