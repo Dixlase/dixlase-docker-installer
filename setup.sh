@@ -507,9 +507,31 @@ sleep 5
 echo ""
 echo "[5/6] Installing Laravel dependencies..."
 
+# Core's release ZIP carries a vendor built with --no-dev, and a core update
+# from the admin panel swaps vendor/ for it. Installing require-dev here made
+# the first update silently delete PHPUnit, Pint, Faker and the rest, and a
+# rollback did not bring them back (#109). So install what a release carries,
+# and keep require-dev only for a stack that is development-shaped: the Vite
+# dev server, or the octane runtime, which needs laravel/octane from core's
+# require-dev to start at all.
+COMPOSER_DEV_REASON=""
+if [ "$VITE_VAL" = "true" ] || [ "$VITE_VAL" = "1" ]; then
+    COMPOSER_DEV_REASON="VITE=true"
+fi
+if [ "$RUNTIME_VAL" = "octane" ]; then
+    COMPOSER_DEV_REASON="${COMPOSER_DEV_REASON:+$COMPOSER_DEV_REASON, }DIXLASE_RUNTIME=octane"
+fi
+# Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.
+if [ -n "$COMPOSER_DEV_REASON" ]; then
+    COMPOSER_NO_DEV=""
+    echo "  Running composer install, development packages included ($COMPOSER_DEV_REASON)..."
+else
+    COMPOSER_NO_DEV="--no-dev"
+    echo "  Running composer install without development packages, as a release ships..."
+fi
+
 # Reinstall because vendor/node_modules are missing on the host due to the volume mount
-echo "  Running composer install..."
-docker compose exec -T dixlase.test composer install --no-interaction
+docker compose exec -T dixlase.test composer install $COMPOSER_NO_DEV --no-interaction
 
 # Dump the autoload again. composer.local.json — which is what registers the
 # PSR-4 roots of the bundled theme and of every installed plugin — is generated,
@@ -524,7 +546,7 @@ docker compose exec -T dixlase.test composer install --no-interaction
 # Until that is fixed in core, this one line is what keeps a ZIP install working
 # (it is a no-op when the maps are already correct).
 echo "  Refreshing the composer autoload (picks up composer.local.json)..."
-docker compose exec -T dixlase.test composer dump-autoload --optimize --no-interaction
+docker compose exec -T dixlase.test composer dump-autoload --optimize $COMPOSER_NO_DEV --no-interaction
 echo "  Running npm install..."
 docker compose exec -T dixlase.test npm install
 

@@ -275,3 +275,12 @@ Clearing caches...	Clearing caches...
 # before composer install, so it is not the restart this needs (#98). Only	# before composer install, so it is not the restart this needs (#98). Only
 # while the worker is running, the same condition that rebuild uses.	# while the worker is running, the same condition that rebuild uses.
   Restarting the FrankenPHP worker so it boots the updated application...	  Restarting the FrankenPHP worker so it boots the updated application...
+# The same choice setup.sh makes (#109): what a release carries, which is	# The same choice setup.sh makes (#109): what a release carries, which is
+# no require-dev, unless the stack is development-shaped. DEV_MODE is --dev	# no require-dev, unless the stack is development-shaped. DEV_MODE is --dev
+# or VITE=true; the octane runtime needs laravel/octane from core's	# or VITE=true; the octane runtime needs laravel/octane from core's
+# require-dev to start. An install that setup.sh made with require-dev	# require-dev to start. An install that setup.sh made with require-dev
+# loses it here once, which is what a core update from the admin panel	# loses it here once, which is what a core update from the admin panel
+# would have done anyway.	# would have done anyway.
+# Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.	# Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.
+  Development packages included ($COMPOSER_DEV_REASON).	  Development packages included ($COMPOSER_DEV_REASON).
+  Without development packages, as a release ships.	  Without development packages, as a release ships.

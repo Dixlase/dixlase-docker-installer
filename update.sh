@@ -388,7 +388,33 @@ echo ""
 step "Updating dependencies..."
 # Every package core requires is public, so composer needs no credential
 # here. Anything it cannot fetch is a network or a packaging problem.
-if ! docker compose exec -T dixlase.test composer install --no-interaction; then
+#
+# The same choice setup.sh makes (#109): what a release carries, which is
+# no require-dev, unless the stack is development-shaped. DEV_MODE is --dev
+# or VITE=true; the octane runtime needs laravel/octane from core's
+# require-dev to start. An install that setup.sh made with require-dev
+# loses it here once, which is what a core update from the admin panel
+# would have done anyway.
+COMPOSER_DEV_REASON=""
+if [ "$DEV_MODE" = true ]; then
+    COMPOSER_DEV_REASON="--dev or VITE=true"
+fi
+RUNTIME_VAL=""
+if [ -f ".env" ]; then
+    RUNTIME_VAL=$(grep '^DIXLASE_RUNTIME=' .env | cut -d'=' -f2 | tr -d '[:space:]"' | tr '[:upper:]' '[:lower:]')
+fi
+if [ "$RUNTIME_VAL" = "octane" ]; then
+    COMPOSER_DEV_REASON="${COMPOSER_DEV_REASON:+$COMPOSER_DEV_REASON, }DIXLASE_RUNTIME=octane"
+fi
+# Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.
+if [ -n "$COMPOSER_DEV_REASON" ]; then
+    COMPOSER_NO_DEV=""
+    echo "  Development packages included ($COMPOSER_DEV_REASON)."
+else
+    COMPOSER_NO_DEV="--no-dev"
+    echo "  Without development packages, as a release ships."
+fi
+if ! docker compose exec -T dixlase.test composer install $COMPOSER_NO_DEV --no-interaction; then
     echo ""
     echo "  composer install failed."
     echo "  Every Dixlase package is public, so this is not a credential problem."
@@ -403,7 +429,7 @@ echo "  composer install complete."
 # the installed extensions) from a post-autoload-dump hook, so a run that changes
 # it leaves the dumped maps one step behind — and core's own repair cannot run
 # under php-fpm, where PHP_BINARY is php-fpm rather than the CLI interpreter.
-docker compose exec -T dixlase.test composer dump-autoload --optimize --no-interaction
+docker compose exec -T dixlase.test composer dump-autoload --optimize $COMPOSER_NO_DEV --no-interaction
 
 # -------------------------------------------------
 # 4. Realign the migration bookkeeping
