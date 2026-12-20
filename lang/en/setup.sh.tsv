@@ -77,9 +77,6 @@
 # — the wizard / lifecycle commands overwrite it later with the	# — the wizard / lifecycle commands overwrite it later with the
 # real aggregator output. Keep PLUGIN_SOURCES in sync with core's	# real aggregator output. Keep PLUGIN_SOURCES in sync with core's
 # PluginSourceAggregator::OUTPUT_PATH.	# PluginSourceAggregator::OUTPUT_PATH.
-# Restart web so nginx sees freshly built assets. Docker Desktop bind	# Restart web so nginx sees freshly built assets. Docker Desktop bind
-# mounts on macOS sometimes hide files that appeared after the container	# mounts on macOS sometimes hide files that appeared after the container
-# started; restarting forces nginx to re-read the mounted directory.	# started; restarting forces nginx to re-read the mounted directory.
 # Done	# Done
 # APP_URL / port values were already computed at the top of step [6/6];	# APP_URL / port values were already computed at the top of step [6/6];
 # reuse them here for the final summary.	# reuse them here for the final summary.
@@ -136,7 +133,6 @@ Built-assets mode (no Vite dev server)	Built-assets mode (no Vite dev server)
   Seeded $PLUGIN_SOURCES placeholder for theme build.	  Seeded $PLUGIN_SOURCES placeholder for theme build.
   Publishing the theme's own build (themes/DixlaseOnePage)...	  Publishing the theme's own build (themes/DixlaseOnePage)...
   Building theme assets (themes/DixlaseOnePage)...	  Building theme assets (themes/DixlaseOnePage)...
-  Restarting web to refresh asset mount...	  Restarting web to refresh asset mount...
   Setup complete!	  Setup complete!
   Access URLs:	  Access URLs:
   Next steps:	  Next steps:
@@ -369,3 +365,15 @@ Built-assets mode (no Vite dev server)	Built-assets mode (no Vite dev server)
 # Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.	# Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.
   Running composer install, development packages included ($COMPOSER_DEV_REASON)...	  Running composer install, development packages included ($COMPOSER_DEV_REASON)...
   Running composer install without development packages, as a release ships...	  Running composer install without development packages, as a release ships...
+# web (nginx) is held back as well, until the end of this script (#114).	# web (nginx) is held back as well, until the end of this script (#114).
+# Started here, it published the site minutes before step [6/6] had built	# Started here, it published the site minutes before step [6/6] had built
+# the assets, and anyone who opened the URL early got Laravel's	# the assets, and anyone who opened the URL early got Laravel's
+# "Vite manifest not found" exception page instead of the install wizard.	# "Vite manifest not found" exception page instead of the install wizard.
+# On a re-run with the containers kept this stops a running web, which is	# On a re-run with the containers kept this stops a running web, which is
+# what a site being set up again should do; it comes back at the end.	# what a site being set up again should do; it comes back at the end.
+# Held back in step [4/6] (#114): the site answers only from here on, once	# Held back in step [4/6] (#114): the site answers only from here on, once
+# the assets are built and html/ belongs to www-data. Starting web after the	# the assets are built and html/ belongs to www-data. Starting web after the
+# build also does what the restart that used to stand here was for: Docker	# build also does what the restart that used to stand here was for: Docker
+# Desktop bind mounts on macOS can hide files that appeared after a container	# Desktop bind mounts on macOS can hide files that appeared after a container
+# started, and this container starts after all of them.	# started, and this container starts after all of them.
+  Starting the web server...	  Starting the web server...

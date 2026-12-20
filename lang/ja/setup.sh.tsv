@@ -77,9 +77,6 @@
 # — the wizard / lifecycle commands overwrite it later with the	# 後でウィザード / ライフサイクルコマンドが本物のアグリゲータ出力で
 # real aggregator output. Keep PLUGIN_SOURCES in sync with core's	# 上書きする。PLUGIN_SOURCES はコアの
 # PluginSourceAggregator::OUTPUT_PATH.	# PluginSourceAggregator::OUTPUT_PATH と同期させること。
-# Restart web so nginx sees freshly built assets. Docker Desktop bind	# nginx に新規ビルドされたアセットを認識させるため web を再起動。Docker Desktop の
-# mounts on macOS sometimes hide files that appeared after the container	# macOS バインドマウントは、コンテナ起動後に追加されたファイルが見えない
-# started; restarting forces nginx to re-read the mounted directory.	# ことがあるため、再起動によりマウントを読み直す。
 # Done	# 完了
 # APP_URL / port values were already computed at the top of step [6/6];	# APP_URL / ポート値は [6/6] の先頭で既に算出済み。ここでは
 # reuse them here for the final summary.	# 最終サマリー表示にそのまま再利用する。
@@ -136,7 +133,6 @@ Built-assets mode (no Vite dev server)	ビルド済みアセットモード (Vit
   Seeded $PLUGIN_SOURCES placeholder for theme build.	  テーマビルド用に $PLUGIN_SOURCES のプレースホルダーを配置しました。
   Publishing the theme's own build (themes/DixlaseOnePage)...	  テーマ自身のビルドを公開中 (themes/DixlaseOnePage)...
   Building theme assets (themes/DixlaseOnePage)...	  テーマアセットをビルド中 (themes/DixlaseOnePage)...
-  Restarting web to refresh asset mount...	  アセットマウントを再読込するため web を再起動中...
   Setup complete!	  セットアップ完了!
   Access URLs:	  アクセス URL:
   Next steps:	  次のステップ:
@@ -369,3 +365,15 @@ Built-assets mode (no Vite dev server)	ビルド済みアセットモード (Vit
 # Empty or "--no-dev", left unquoted below on purpose so empty adds nothing.	# 空か "--no-dev"。空のときに何も足さないよう、下ではあえて引用符で囲まない。
   Running composer install, development packages included ($COMPOSER_DEV_REASON)...	  composer install を実行中(開発用パッケージを含む: $COMPOSER_DEV_REASON)...
   Running composer install without development packages, as a release ships...	  composer install を実行中(リリースと同じく、開発用パッケージなし)...
+# web (nginx) is held back as well, until the end of this script (#114).	# web (nginx) も、このスクリプトの最後まで起動を待たせる(#114)。
+# Started here, it published the site minutes before step [6/6] had built	# ここで起動すると、手順 [6/6] がアセットをビルドする数分前にサイトが公開され、
+# the assets, and anyone who opened the URL early got Laravel's	# 早く URL を開いた人はインストールウィザードではなく Laravel の
+# "Vite manifest not found" exception page instead of the install wizard.	# 「Vite manifest not found」の例外ページを見ていた。
+# On a re-run with the containers kept this stops a running web, which is	# コンテナを残した再実行では動いている web を止めるが、セットアップし直す
+# what a site being set up again should do; it comes back at the end.	# サイトとしてはそれが正しい。最後に戻ってくる。
+# Held back in step [4/6] (#114): the site answers only from here on, once	# 手順 [4/6] で待たせていたもの(#114): アセットがビルドされ、html/ が www-data の
+# the assets are built and html/ belongs to www-data. Starting web after the	# ものになったここから、サイトが応答する。ビルドのあとに web を起動すれば、
+# build also does what the restart that used to stand here was for: Docker	# 以前ここにあった再起動の目的も果たせる: macOS の Docker Desktop の
+# Desktop bind mounts on macOS can hide files that appeared after a container	# バインドマウントは、コンテナの起動後に現れたファイルを隠すことがあるが、
+# started, and this container starts after all of them.	# このコンテナはそれらすべてのあとに起動する。
+  Starting the web server...	  Web サーバーを起動しています...
