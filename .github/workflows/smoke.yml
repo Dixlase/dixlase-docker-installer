@@ -955,13 +955,16 @@ jobs:
           echo "OK: html/ belongs to www-data on the host's real uids."
 
       # The same command-line install as smoke-update, for the same reason:
-      # dls:core:update needs the rows an install writes. The admin path
-      # segment is an obviously invented CI value and the password is
-      # generated here; the stack is destroyed in the teardown.
+      # dls:core:update needs the rows an install writes. It runs as www-data,
+      # the user the wizard runs as: run as root, it leaves the day's log
+      # files root-owned, and the www-data update below then fails writing to
+      # them, which is a test of the CI's own command rather than the product.
+      # The admin path segment is an obviously invented CI value and the
+      # password is generated here; the stack is destroyed in the teardown.
       - name: Install Dixlase from the command line
         run: |
           set -e
-          docker compose exec -T \
+          docker compose exec -T -u www-data -e HOME=/tmp \
             -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9" \
             dixlase.test php artisan dls:install \
               --no-interaction --force \
@@ -980,7 +983,14 @@ jobs:
               --db-database=dixlase \
               --db-username=dixlase \
               --db-password=dixlase
-          docker compose exec -T dixlase.test chown www-data:www-data /var/www/html/.env
+          root_owned=$(docker compose exec -T dixlase.test \
+            find /var/www/html -name .git -prune -o -user root -print | tr -d '\r')
+          if [ -n "$root_owned" ]; then
+            echo "Files owned by root after the install:" >&2
+            printf '%s\n' "$root_owned" | head -n 20 >&2
+            exit 1
+          fi
+          echo "OK: nothing under html/ is owned by root."
 
       - name: Integrity scan before the update
         run: |
