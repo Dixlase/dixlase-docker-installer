@@ -269,6 +269,21 @@ jobs:
           esac
           echo "OK: html/ is checked out at $newest and VERSION reads $version."
 
+      # A release ZIP carries no require-dev, and a core update swaps vendor/
+      # for the ZIP's, so a default install has to start without it too, or
+      # the first update changes the install's shape behind the operator's
+      # back (#109).
+      - name: Assert a default install has no development packages
+        run: |
+          set -e
+          grep -qF 'without development packages' /tmp/setup-anon.log
+          test -d html/vendor/laravel/framework
+          if [ -e html/vendor/phpunit/phpunit ]; then
+            echo "A default install carries require-dev (vendor/phpunit/phpunit)." >&2
+            exit 1
+          fi
+          echo "OK: vendor/ has no development packages."
+
       - name: Assert the bundled theme was installed anonymously
         run: |
           set -e
@@ -667,6 +682,17 @@ jobs:
       # The same decision as in the anonymous job, for the update path (#84).
       # update.sh runs on an install whose theme may already ship its build,
       # and rebuilding it there is what breaks the signature on a live site.
+      # update.sh makes the same choice as setup.sh (#109).
+      - name: Assert the update installed no development packages
+        run: |
+          set -e
+          grep -qF 'Without development packages' /tmp/update-newest.log
+          if [ -e html/vendor/phpunit/phpunit ]; then
+            echo "update.sh installed require-dev (vendor/phpunit/phpunit)." >&2
+            exit 1
+          fi
+          echo "OK: vendor/ has no development packages after the update."
+
       - name: Assert the update published the theme the way it ships it
         run: |
           set -e
@@ -862,6 +888,15 @@ jobs:
         run: |
           set -o pipefail
           ./setup.sh 2>&1 | tee /tmp/setup-octane.log
+
+      # laravel/octane is in core's require-dev, so the octane runtime is the
+      # one default-off feature that needs development packages (#109).
+      - name: Assert the octane runtime kept require-dev
+        run: |
+          set -e
+          grep -qF 'development packages included' /tmp/setup-octane.log
+          test -d html/vendor/laravel/octane
+          echo "OK: vendor/laravel/octane is installed."
 
       - name: Assert a fresh install starts no worker that cannot boot
         run: |

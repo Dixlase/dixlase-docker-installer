@@ -111,6 +111,13 @@ Brings up an extra `vite` container under the `dev` Compose profile. Frontend ch
 
 To switch an existing setup between modes, run `./reset.sh --dev` or `./reset.sh`.
 
+Composer's development packages (`require-dev`: PHPUnit, Pint, Faker and so on) are installed
+only in development mode, or when `DIXLASE_RUNTIME=octane`, which needs `laravel/octane` from
+them. Otherwise `setup.sh` and `update.sh` install what a core release ships, with `--no-dev`,
+so a core update from the admin panel does not change what is in `html/vendor/`. A core update
+always leaves `vendor/` without them, whatever the mode; to get them back, run
+`docker compose exec dixlase.test composer install`.
+
 ## Configuration
 
 All host-side ports and DB credentials can be overridden via `.env` (root). Edit it after `setup.sh` has run, then restart with `docker compose up -d`.

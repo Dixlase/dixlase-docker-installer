@@ -116,6 +116,13 @@ Docker Compose の `dev` プロファイルで `vite` コンテナを追加起�
 
 既存のセットアップでモードを切り替える場合は `./reset.sh --dev` または `./reset.sh` を実行してください。
 
+Composer の開発用パッケージ (`require-dev`: PHPUnit、Pint、Faker など) は、開発モードのときと、
+それに含まれる `laravel/octane` を必要とする `DIXLASE_RUNTIME=octane` のときだけ入ります。
+それ以外では、`setup.sh` と `update.sh` はコアのリリースと同じものを `--no-dev` で入れるので、
+管理画面からコアを更新しても `html/vendor/` の中身は変わりません。モードに関係なく、コアの更新の
+あとの `vendor/` には開発用パッケージがありません。入れ直すには
+`docker compose exec dixlase.test composer install` を実行してください。
+
 ## 設定
 
 ホスト側のポートと DB 認証情報はすべてルートの `.env` で上書きできます。`setup.sh` 実行後に `.env` を編集し、`docker compose up -d` で再起動してください。
