@@ -594,6 +594,28 @@ jobs:
           test "$head_sha" = "$tag_sha"
           echo "OK: html/ is at $PREVIOUS_TAG, VERSION reads $(tr -d '\r\n' < html/VERSION)."
 
+      # The cron container starts in step [4/6], minutes before setup.sh ends,
+      # so it has ticked several times by now; the sleep only makes sure of at
+      # least one. Until the site is installed the loop must not call the
+      # scheduler at all: cron.log is created by the loop's own redirect, so
+      # its absence says schedule:run never ran, and no log may carry the
+      # scheduler's "is the schedule paused?" query failing (#110).
+      - name: Assert the scheduler waits for the install
+        run: |
+          set -e
+          test -n "$(COMPOSE_PROFILES=cron docker compose ps -q cron)"
+          sleep 65
+          if [ -e html/storage/logs/cron.log ]; then
+            echo "schedule:run ran before the site was installed:" >&2
+            cat html/storage/logs/cron.log >&2
+            exit 1
+          fi
+          if grep -l 'schedule:paused' html/storage/logs/*.log 2>/dev/null; then
+            echo "The scheduler logged errors before the site was installed." >&2
+            exit 1
+          fi
+          echo "OK: the scheduler has not run on an uninstalled site."
+
       # update.sh ends on dls:core:reconcile, which needs rows in the core
       # version ledger; an install that never ran the wizard has none and the
       # step fails for want of them. Core ships a command-line installer, so
@@ -638,6 +660,23 @@ jobs:
           # dls:install runs as root in the container, so hand the file it
           # wrote back to the user php-fpm serves the site as.
           docker compose exec -T dixlase.test chown www-data:www-data /var/www/html/.env
+
+      # The other half of #110: the guard reads html/.env on every tick, so
+      # the scheduler has to start on its own within a minute of the install,
+      # with nothing restarted.
+      - name: Assert the scheduler starts once the site is installed
+        run: |
+          set -e
+          waited=0
+          until [ -e html/storage/logs/cron.log ]; do
+            if [ "$waited" -ge 150 ]; then
+              echo "schedule:run has not run ${waited}s after the install." >&2
+              exit 1
+            fi
+            sleep 5
+            waited=$((waited + 5))
+          done
+          echo "OK: the scheduler ran within ${waited}s of the install."
 
       - name: Run update.sh with no argument
         run: |

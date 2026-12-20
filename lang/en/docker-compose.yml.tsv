@@ -127,3 +127,11 @@
 # FrankenPHP worker stub in there on the first start.	# FrankenPHP worker stub in there on the first start.
 html/ has no laravel/octane, so there is no worker to start.	html/ has no laravel/octane, so there is no worker to start.
 This needs a core that carries it; see README.md.	This needs a core that carries it; see README.md.
+# Skip the tick until html/.env says INSTALLED=true, which core writes	# Skip the tick until html/.env says INSTALLED=true, which core writes
+# when an install finishes (the wizard and dls:install both get there).	# when an install finishes (the wizard and dls:install both get there).
+# Before that the scheduler has no database: .env still points at	# Before that the scheduler has no database: .env still points at
+# 127.0.0.1, then the tables do not exist yet, and every tick would leave	# 127.0.0.1, then the tables do not exist yet, and every tick would leave
+# a database error in laravel.log while nothing has any work to do (#110).	# a database error in laravel.log while nothing has any work to do (#110).
+# The file is read on every tick, so the scheduler starts on its own	# The file is read on every tick, so the scheduler starts on its own
+# within a minute of the install, with no restart. ($$ is compose's	# within a minute of the install, with no restart. ($$ is compose's
+# escape for a literal $.)	# escape for a literal $.)
