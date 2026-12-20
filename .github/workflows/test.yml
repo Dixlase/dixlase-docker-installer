@@ -37,6 +37,50 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose config --quiet
 
+      - name: The site's binding follows APP_BIND_ADDRESS
+        run: |
+          set -e
+          # #120. Every published port of this stack can be kept on loopback,
+          # the site included — but serving the site is the point, so the
+          # default has to stay 0.0.0.0, and an .env written before the key
+          # existed has to keep behaving that way. The third case below is the
+          # one that would break silently.
+          probe() {
+            # $1 = the .env to render with. Prints web's host_ip values.
+            rm -rf "$RUNNER_TEMP/bindprobe"
+            mkdir -p "$RUNNER_TEMP/bindprobe"
+            cp docker-compose.yml "$RUNNER_TEMP/bindprobe/"
+            cp "$1" "$RUNNER_TEMP/bindprobe/.env"
+            (cd "$RUNNER_TEMP/bindprobe" && docker compose config) |
+              sed -n '/^  web:/,/^  [a-z._-]*:$/p' |
+              sed -n 's|^ *host_ip: *||p'
+          }
+          both() { printf '%s\n%s' "$1" "$1"; }
+
+          got=$(probe .env.example)
+          if [ "$got" != "$(both 0.0.0.0)" ]; then
+            echo "The shipped .env.example must publish the site on every interface; got: $got" >&2
+            exit 1
+          fi
+          echo "OK: .env.example publishes the site on 0.0.0.0."
+
+          sed 's|^APP_BIND_ADDRESS=.*|APP_BIND_ADDRESS=127.0.0.1|' .env.example \
+            > "$RUNNER_TEMP/loopback.env"
+          got=$(probe "$RUNNER_TEMP/loopback.env")
+          if [ "$got" != "$(both 127.0.0.1)" ]; then
+            echo "APP_BIND_ADDRESS=127.0.0.1 must keep the site off every other interface; got: $got" >&2
+            exit 1
+          fi
+          echo "OK: APP_BIND_ADDRESS=127.0.0.1 keeps the site on loopback."
+
+          grep -v '^APP_BIND_ADDRESS=' .env.example > "$RUNNER_TEMP/nokey.env"
+          got=$(probe "$RUNNER_TEMP/nokey.env")
+          if [ "$got" != "$(both 0.0.0.0)" ]; then
+            echo "An .env with no APP_BIND_ADDRESS must behave as it did before the key existed; got: $got" >&2
+            exit 1
+          fi
+          echo "OK: an .env without the key still publishes the site on 0.0.0.0."
+
       - name: The database image is pinned, not floating
         run: |
           set -e

@@ -53,6 +53,11 @@
 # 127.0.0.1 only, so running ./setup.sh on a VPS or a shared network does not	# 127.0.0.1 only, so running ./setup.sh on a VPS or a shared network does not
 # hand the database, Adminer or the mail catcher to whoever can reach the	# hand the database, Adminer or the mail catcher to whoever can reach the
 # host. Read SECURITY.md before changing any *_BIND_ADDRESS.	# host. Read SECURITY.md before changing any *_BIND_ADDRESS.
+# The site is the exception, and APP_BIND_ADDRESS defaults to 0.0.0.0 because	# The site is the exception, and APP_BIND_ADDRESS defaults to 0.0.0.0 because
+# serving it is the point. An install that is deliberately not public — a	# serving it is the point. An install that is deliberately not public — a
+# staging copy, a measurement rig, a bug reproduction — sets it to 127.0.0.1	# staging copy, a measurement rig, a bug reproduction — sets it to 127.0.0.1
+# and is reached through an SSH tunnel. Note that a host firewall is not a	# and is reached through an SSH tunnel. Note that a host firewall is not a
+# substitute: ufw does not stop a port Docker published.	# substitute: ufw does not stop a port Docker published.
 # The host's SSH keys are NOT mounted here. Deployment tooling run	# The host's SSH keys are NOT mounted here. Deployment tooling run
 # inside the container needs them, but so could anything else that	# inside the container needs them, but so could anything else that
 # runs here — composer and npm install scripts included — and	# runs here — composer and npm install scripts included — and

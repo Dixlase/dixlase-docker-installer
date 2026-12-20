@@ -140,6 +140,8 @@ FORWARD_ADMINER_PORT=40081
 FORWARD_MAILPIT_PORT=40025
 FORWARD_VITE_PORT=40173      # Redis has no host-side port on purpose
 
+APP_BIND_ADDRESS=0.0.0.0     # the site is published on purpose; set it to
+                             # 127.0.0.1 for an install nobody else should reach
 DB_BIND_ADDRESS=127.0.0.1    # the tools answer from this machine only;
 ADMINER_BIND_ADDRESS=127.0.0.1
 MAILPIT_BIND_ADDRESS=127.0.0.1
@@ -275,10 +277,14 @@ and an open door as soon as it does not. Before you expose this host:
   only when its data directory is created, so do it before the first
   `./setup.sh`, or change them inside MariaDB afterwards (or start over with
   `./reset.sh`, which deletes the database).
-- **Leave every `*_BIND_ADDRESS` at `127.0.0.1`.** `setup.sh` warns when a
+- **Leave every tool's `*_BIND_ADDRESS` at `127.0.0.1`.** `setup.sh` warns when a
   default password is still in place and something is bound wider than
   loopback. Reach the tools through an SSH tunnel instead:
   `ssh -L 40081:127.0.0.1:40081 you@host`.
+- **If the install is not meant to be public, set `APP_BIND_ADDRESS=127.0.0.1`.**
+  It defaults to `0.0.0.0` because serving the site is the point, so a staging
+  copy or a test rig on a VPS is published unless you say otherwise. A host
+  firewall is not enough: `ufw` does not stop a port Docker published.
 - **Do not run `--dev` (`VITE=true`) on a reachable host.** The Vite dev server
   can read files under `html/` through its `/@fs/` paths.
 - **Consider `TOOLS=false`** so Adminer and Mailpit are not started at all.
