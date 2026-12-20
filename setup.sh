@@ -448,16 +448,18 @@ VITE_ENABLED=false
 case ",${COMPOSE_PROFILES}," in *,dev,*) VITE_ENABLED=true ;; esac
 OCTANE_ENABLED=false
 case ",${COMPOSE_PROFILES}," in *,octane,*) OCTANE_ENABLED=true ;; esac
+#
+# web (nginx) is held back as well, until the end of this script (#114).
+# Started here, it published the site minutes before step [6/6] had built
+# the assets, and anyone who opened the URL early got Laravel's
+# "Vite manifest not found" exception page instead of the install wizard.
+# On a re-run with the containers kept this stops a running web, which is
+# what a site being set up again should do; it comes back at the end.
+UP_SCALE=(--scale web=0)
+[ "$VITE_ENABLED" = true ] && UP_SCALE+=(--scale vite=0)
+[ "$OCTANE_ENABLED" = true ] && UP_SCALE+=(--scale octane=0)
 docker compose build
-if [ "$VITE_ENABLED" = true ] && [ "$OCTANE_ENABLED" = true ]; then
-    docker compose up -d --scale vite=0 --scale octane=0
-elif [ "$VITE_ENABLED" = true ]; then
-    docker compose up -d --scale vite=0
-elif [ "$OCTANE_ENABLED" = true ]; then
-    docker compose up -d --scale octane=0
-else
-    docker compose up -d
-fi
+docker compose up -d "${UP_SCALE[@]}"
 
 # `up -d` leaves an already-running container untouched, so the
 # entrypoint's self-heal would not run against the html/ tree the steps
@@ -652,12 +654,6 @@ else
         echo "  Building theme assets (themes/DixlaseOnePage)..."
         docker compose exec -T dixlase.test php artisan dls:theme:build DixlaseOnePage
     fi
-
-    # Restart web so nginx sees freshly built assets. Docker Desktop bind
-    # mounts on macOS sometimes hide files that appeared after the container
-    # started; restarting forces nginx to re-read the mounted directory.
-    echo "  Restarting web to refresh asset mount..."
-    docker compose restart web
 fi
 
 # Hand the whole html/ tree to www-data (the container app user). The clone
@@ -704,6 +700,15 @@ echo "  Setting html/ ownership to www-data (container app user)..."
 # the www-data-owned worktree root.
 docker compose exec -T dixlase.test \
     sh -c 'find /var/www/html -name .git -prune -o -exec chown -h www-data:www-data {} +' || true
+
+# Held back in step [4/6] (#114): the site answers only from here on, once
+# the assets are built and html/ belongs to www-data. Starting web after the
+# build also does what the restart that used to stand here was for: Docker
+# Desktop bind mounts on macOS can hide files that appeared after a container
+# started, and this container starts after all of them.
+echo ""
+echo "  Starting the web server..."
+docker compose up -d web
 
 # Held back in step [4/6] and started here, last of all, because a worker
 # can only boot an application that is ready to be booted. On a fresh

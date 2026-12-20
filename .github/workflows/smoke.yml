@@ -223,6 +223,25 @@ jobs:
           set -o pipefail
           ./setup.sh 2>&1 | tee /tmp/setup-anon.log
 
+      # nginx is what makes the site answer, so it must not start before the
+      # build has written the Vite manifest: started earlier, an early visitor
+      # got "Vite manifest not found" instead of the wizard (#114). Compare the
+      # web container's start time with the manifest's modification time.
+      - name: Assert the site was not published before its assets existed
+        run: |
+          set -e
+          manifest=html/public/assets/build/manifest.json
+          test -f "$manifest"
+          built=$(stat -c %Y "$manifest")
+          started_at=$(docker inspect -f '{{.State.StartedAt}}' "$(docker compose ps -q web)")
+          started=$(date -d "$started_at" +%s)
+          echo "manifest written at $(date -u -d "@$built" +%T), web started at $(date -u -d "@$started" +%T)"
+          if [ "$started" -lt "$built" ]; then
+            echo "web started before the assets were built." >&2
+            exit 1
+          fi
+          echo "OK: web started after the build."
+
       # The build needs no credential, so the installer must not write one.
       # It used to create an empty ~/.composer/auth.json to satisfy the
       # composer_auth secret declaration; both are gone, and this asserts that
