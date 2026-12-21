@@ -124,8 +124,8 @@ carries different fallbacks for the case where a variable is unset.
 
 | Service | Default binding | Variable |
 |---|---|---|
-| web (HTTP) | `40080` on all interfaces | `APP_PORT` |
-| web (HTTPS) | `40443` on all interfaces | `APP_SSL_PORT` |
+| web (HTTP) | `40080` on all interfaces | `APP_BIND_ADDRESS` / `APP_PORT` — the site, published on purpose |
+| web (HTTPS) | `40443` on all interfaces | `APP_BIND_ADDRESS` / `APP_SSL_PORT` |
 | MySQL | **`127.0.0.1:40306`** | `DB_BIND_ADDRESS` / `FORWARD_DB_PORT` — host-only by default |
 | Adminer | **`127.0.0.1:40081`** | `ADMINER_BIND_ADDRESS` / `FORWARD_ADMINER_PORT` — **database administration UI**, `tools` profile |
 | Mailpit | **`127.0.0.1:40025`** | `MAILPIT_BIND_ADDRESS` / `FORWARD_MAILPIT_PORT` — a development mail catcher: captured outbound mail is readable, `tools` profile |
@@ -134,8 +134,9 @@ carries different fallbacks for the case where a variable is unset.
 
 Two things follow from this table:
 
-- **Only the site is published on all interfaces.** Everything else answers from
-  this machine only. Setting any `*_BIND_ADDRESS` to `0.0.0.0` publishes a service
+- **Only the site is published on all interfaces, and only because that is the
+  point.** Everything else answers from this machine only. Setting any tool's
+  `*_BIND_ADDRESS` to `0.0.0.0` publishes a service
   that trusts whoever reaches it: MariaDB accepts the credentials in `.env`,
   Adminer hands them over for you, Mailpit shows every captured mail, and the Vite
   dev server can read files under `html/`. Automated bots scan for exactly this.
@@ -146,6 +147,17 @@ Two things follow from this table:
   is `redis`. Containers reach it over the compose network.
 - **Adminer and Mailpit are also behind a flag.** `TOOLS=false` in `.env` (then
   `./setup.sh`) does not start them at all.
+- **An install that is not meant to be public sets `APP_BIND_ADDRESS=127.0.0.1`.**
+  The default is `0.0.0.0` because serving the site is what the stack is for, but a
+  staging copy, a measurement rig or a bug reproduction is not for anyone else to
+  reach. Set the key before `./setup.sh` and open the site over a tunnel
+  (`ssh -L 8080:127.0.0.1:40080 you@host`), the same way this file recommends
+  reaching Adminer.
+- **A host firewall is not a substitute for a bind address.** Docker writes its own
+  iptables rules, so `ufw` does not stop a port Docker published: a host set to deny
+  every incoming connection but SSH still serves the site on `APP_PORT` to the whole
+  internet. Only the bind address, or a packet filter upstream of the host, keeps it
+  off the network.
 
 ### Default credentials
 

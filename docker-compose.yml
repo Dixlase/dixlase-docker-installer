@@ -12,6 +12,12 @@
 # 127.0.0.1 only, so running ./setup.sh on a VPS or a shared network does not
 # hand the database, Adminer or the mail catcher to whoever can reach the
 # host. Read SECURITY.md before changing any *_BIND_ADDRESS.
+#
+# The site is the exception, and APP_BIND_ADDRESS defaults to 0.0.0.0 because
+# serving it is the point. An install that is deliberately not public — a
+# staging copy, a measurement rig, a bug reproduction — sets it to 127.0.0.1
+# and is reached through an SSH tunnel. Note that a host firewall is not a
+# substitute: ufw does not stop a port Docker published.
 
 services:
   dixlase.test:
@@ -92,8 +98,8 @@ services:
       - DIXLASE_HTTPS_PORT=${APP_SSL_PORT:-443}
       - NGINX_ENVSUBST_FILTER=DIXLASE_
     ports:
-      - "${APP_PORT:-80}:80"
-      - "${APP_SSL_PORT:-443}:443"
+      - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_PORT:-80}:80"
+      - "${APP_BIND_ADDRESS:-0.0.0.0}:${APP_SSL_PORT:-443}:443"
     depends_on:
       - dixlase.test
     networks:

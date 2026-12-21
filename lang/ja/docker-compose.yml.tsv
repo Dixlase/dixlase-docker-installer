@@ -53,6 +53,11 @@
 # 127.0.0.1 only, so running ./setup.sh on a VPS or a shared network does not	# VPS や共有ネットワークで ./setup.sh を実行しても、データベース・Adminer・
 # hand the database, Adminer or the mail catcher to whoever can reach the	# メールキャッチャーがホストに到達できる相手に渡らないようにするためである。
 # host. Read SECURITY.md before changing any *_BIND_ADDRESS.	# *_BIND_ADDRESS を変更する前に SECURITY.md を読むこと。
+# The site is the exception, and APP_BIND_ADDRESS defaults to 0.0.0.0 because	# サイト本体は例外で、APP_BIND_ADDRESS の既定は 0.0.0.0 である。配信することが
+# serving it is the point. An install that is deliberately not public — a	# 目的だからである。意図的に公開しないインストール — ステージングの複製、
+# staging copy, a measurement rig, a bug reproduction — sets it to 127.0.0.1	# 計測用の環境、バグの再現環境 — では 127.0.0.1 にし、
+# and is reached through an SSH tunnel. Note that a host firewall is not a	# SSH トンネル経由で到達する。ホストのファイアウォールは代わりにならない点に注意:
+# substitute: ufw does not stop a port Docker published.	# ufw は Docker が公開したポートを止めない。
 # The host's SSH keys are NOT mounted here. Deployment tooling run	# ホストの SSH 鍵はここではマウントしない。コンテナ内で動かすデプロイ用の
 # inside the container needs them, but so could anything else that	# ツールはそれを必要とするが、ここで動くものは何でも読めてしまう —
 # runs here — composer and npm install scripts included — and	# composer と npm の install スクリプトを含み、
