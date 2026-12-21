@@ -72,7 +72,7 @@ The first visit shows the Dixlase install wizard.
 (Set `HTTPS=true` in `.env` and re-run `./setup.sh` to switch to HTTPS with a bundled
 self-signed certificate. On a site that was already installed over HTTP, also change
 `APP_URL` in `html/.env` to the HTTPS URL and set `FORCE_SSL=true`, then
-`docker compose exec dixlase.test php artisan config:clear` — Laravel builds asset URLs
+`docker compose exec -u www-data dixlase.test php artisan config:clear` — Laravel builds asset URLs
 from `APP_URL`, so pages would load without their CSS and JS otherwise. `setup.sh` warns
 when the two disagree.)
 
@@ -119,7 +119,7 @@ only in development mode, or when `DIXLASE_RUNTIME=octane`, which needs `laravel
 them. Otherwise `setup.sh` and `update.sh` install what a core release ships, with `--no-dev`,
 so a core update from the admin panel does not change what is in `html/vendor/`. A core update
 always leaves `vendor/` without them, whatever the mode; to get them back, run
-`docker compose exec dixlase.test composer install`.
+`docker compose exec -u www-data dixlase.test composer install`.
 
 ## Configuration
 
@@ -334,10 +334,18 @@ See [CLAUDE.md](./CLAUDE.md) for the format and how to add a new locale.
 
 ```bash
 docker compose logs -f                  # tail all container logs
-docker compose exec dixlase.test bash   # open a shell inside the app container
+docker compose exec -u www-data dixlase.test bash   # open a shell as the site's user
 ./update.sh                             # update the core checkout and refresh the stack
 ./reset.sh                              # destroy DB / source / volumes and re-run setup
 ```
+
+Run `artisan` and `composer` in the app container as `www-data`, as every command in this
+README does. The container's default user is root, while php-fpm, the scheduler and an update
+started from the admin panel all run as `www-data`: a root run leaves root-owned files behind
+(the day's log files, caches, an updated core), and the next `www-data` process that has to write
+them fails — a core update from the admin panel among them. Docker Desktop on macOS does not
+enforce ownership on the bind mount, so this shows only on Linux. Keep a root shell
+(`docker compose exec dixlase.test bash`) for work on the container itself, not on the site.
 
 ## Updating
 
@@ -474,7 +482,7 @@ Fix: check that the listed files are the ones the release changed, then regenera
 once — in the admin screen (Security -> File integrity) or on the command line:
 
 ```bash
-docker compose exec dixlase.test php artisan dls:integrity:generate-baseline --force --reason="Refresh after the core update"
+docker compose exec -u www-data dixlase.test php artisan dls:integrity:generate-baseline --force --reason="Refresh after the core update"
 ```
 
 On core v0.2.17 and earlier, leave out `--reason`: those versions take `--force` alone and do
