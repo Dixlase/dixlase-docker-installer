@@ -8,6 +8,27 @@ A release is cut when behaviour on your machine changes (`setup.sh`, `update.sh`
 
 To update the installer itself, run `git pull` in its directory, then follow the upgrade notes of every release you skipped. `./update.sh` updates Dixlase core in `html/`, not the installer.
 
+## [0.1.18] — 2026-12-21
+
+### Added
+
+- `APP_BIND_ADDRESS` selects which host interface the site is published on. Every other published port of the stack already had a variable — `DB_BIND_ADDRESS`, `ADMINER_BIND_ADDRESS`, `MAILPIT_BIND_ADDRESS`, `VITE_BIND_ADDRESS`, `OCTANE_BIND_ADDRESS` — and the site, which `docker-compose.yml` published with no bind address at all, did not. **The default is `0.0.0.0` and nothing moves for an install that does not set it**, including an `.env` written before the key existed: serving the site is the point of the stack. What the key adds is a supported way for an install that is deliberately not public — a staging copy, a measurement rig, a bug reproduction — to say so, instead of editing a tracked file that then conflicts with every `git pull` of the installer. SECURITY and the READMEs carry the variable, the SSH-tunnel pattern they already recommend for Adminer, and the note that a host firewall is not a substitute: `ufw` does not stop a port Docker published, so a host set to deny every incoming connection but SSH still serves the site on `APP_PORT` (#120).
+
+### Changed (docs)
+
+- Every `artisan` and `composer` command the READMEs and the scripts' own messages give the operator runs as `www-data` (`docker compose exec -u www-data dixlase.test …`). The container's default user is root, while php-fpm, the scheduler and a core update started from the admin panel all run as `www-data`: a root run leaves root-owned files behind — the day's log file, caches, an updated core — and the next `www-data` process that has to write them fails. Docker Desktop on macOS does not enforce ownership on the bind mount, so this showed only on Linux. The shell command keeps a `www-data` form for work on the site, and the READMEs say to keep a root shell for work on the container itself. The scripts' own `exec` calls are unchanged, because `setup.sh` and `update.sh` hand `html/` back to `www-data` at the end of every run (#118).
+
+### Changed (CI)
+
+- The lint job asserts that `APP_BIND_ADDRESS` selects the site's binding in all three cases: the shipped `.env.example` publishes it on `0.0.0.0`, `127.0.0.1` keeps it off every other interface, and an `.env` with no `APP_BIND_ADDRESS` at all behaves exactly as it did before the key existed. The third is the compatibility guarantee, and the one that would otherwise break silently (#120).
+- The lint job fails on an `artisan` or `composer` command given to an operator without `-u www-data`, in the Markdown files and in the scripts' `echo` lines. The CHANGELOGs are excluded, because they record what was said at the time (#118).
+
+### Upgrade notes
+
+**Nothing to do.** `APP_BIND_ADDRESS` defaults to `0.0.0.0`, which is what `docker-compose.yml` did before it existed, so an `.env` carried over from 0.1.17 serves the site exactly as it did. Add `APP_BIND_ADDRESS=127.0.0.1` to `.env` and re-run `./setup.sh` only if this install is deliberately not public, and reach the site through a tunnel afterwards (`ssh -L 8080:127.0.0.1:40080 you@host`).
+
+**If you keep your own notes of the commands to run in the container, add `-u www-data` to the `artisan` and `composer` ones.** On Linux a root run leaves files the site's own processes cannot write, and the failure surfaces later — most often as a core update from the admin panel that cannot finish.
+
 ## [0.1.17] — 2026-12-21
 
 ### Fixed
