@@ -77,7 +77,7 @@ ZIP」) して展開し、展開先で `./setup.sh` を実行してください�
 (`.env` で `HTTPS=true` に変更して `./setup.sh` を再実行すると、同梱の自己署名証明書を使った
 HTTPS に切り替わります。すでに HTTP でインストール済みのサイトでは、あわせて `html/.env` の
 `APP_URL` を HTTPS の URL に変更し `FORCE_SSL=true` にしたうえで
-`docker compose exec dixlase.test php artisan config:clear` を実行してください。Laravel は
+`docker compose exec -u www-data dixlase.test php artisan config:clear` を実行してください。Laravel は
 `APP_URL` からアセットの URL を組み立てるため、そのままではページは開けても CSS と JS が
 読み込めません。食い違っている場合は `setup.sh` が警告します。)
 
@@ -124,7 +124,7 @@ Composer の開発用パッケージ (`require-dev`: PHPUnit、Pint、Faker な�
 それ以外では、`setup.sh` と `update.sh` はコアのリリースと同じものを `--no-dev` で入れるので、
 管理画面からコアを更新しても `html/vendor/` の中身は変わりません。モードに関係なく、コアの更新の
 あとの `vendor/` には開発用パッケージがありません。入れ直すには
-`docker compose exec dixlase.test composer install` を実行してください。
+`docker compose exec -u www-data dixlase.test composer install` を実行してください。
 
 ## 設定
 
@@ -330,10 +330,18 @@ export DIXLASE_REPO_URL=https://github.com/your-org/dixlase-core.git
 
 ```bash
 docker compose logs -f                  # 全コンテナのログを追跡表示
-docker compose exec dixlase.test bash   # アプリコンテナ内でシェルを開く
+docker compose exec -u www-data dixlase.test bash   # サイトのユーザーでシェルを開く
 ./update.sh                             # コアのチェックアウトを更新してスタックを再構成
 ./reset.sh                              # DB / ソース / ボリュームを削除して再セットアップ
 ```
+
+この README のコマンドと同じく、アプリコンテナの `artisan` と `composer` は `www-data` で
+実行してください。コンテナの既定のユーザーは root ですが、php-fpm・スケジューラ・管理画面から
+始めた更新はどれも `www-data` で動きます。root で実行すると root の所有のファイル (その日の
+ログファイル、キャッシュ、更新したコア) が残り、それを書く必要のある次の `www-data` の
+プロセスが失敗します。管理画面からのコアの更新もその一つです。macOS の Docker Desktop は
+バインドマウントで所有権を強制しないので、これは Linux でだけ表に出ます。root のシェル
+(`docker compose exec dixlase.test bash`) は、サイトではなくコンテナそのものの作業に使ってください。
 
 ## 更新
 
@@ -472,7 +480,7 @@ so the baseline was left unchanged.
 1 度だけ作り直します。管理画面（セキュリティ → ファイル整合性）か、コマンドラインで:
 
 ```bash
-docker compose exec dixlase.test php artisan dls:integrity:generate-baseline --force --reason="コアの更新後に作り直す"
+docker compose exec -u www-data dixlase.test php artisan dls:integrity:generate-baseline --force --reason="コアの更新後に作り直す"
 ```
 
 コア v0.2.17 以前では `--reason` を付けないでください。`--force` だけで動き、このオプションを

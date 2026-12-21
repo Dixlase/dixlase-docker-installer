@@ -233,7 +233,7 @@ step "Updating html/ from GitHub..."
 if [ ! -e "html/.git" ]; then
     echo "  html/ is not a git checkout, so there is nothing to pull."
     echo "  An install expanded from a release ZIP looks like this. Update it through core:"
-    echo "    docker compose exec dixlase.test php artisan dls:core:update"
+    echo "    docker compose exec -u www-data dixlase.test php artisan dls:core:update"
     exit 1
 fi
 cd html

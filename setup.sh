@@ -686,7 +686,7 @@ if [ -f "html/.env" ]; then
         echo "    Laravel builds asset URLs from APP_URL, so pages will load but"
         echo "    their CSS and JS will not. Set APP_URL in html/.env to the line"
         echo "    above (and FORCE_SSL=true when serving over TLS), then run:"
-        echo "      docker compose exec dixlase.test php artisan config:clear"
+        echo "      docker compose exec -u www-data dixlase.test php artisan config:clear"
         echo "    Leave it as it is if a reverse proxy in front owns that URL."
         echo "  ----------------------------------------------------------------"
     fi

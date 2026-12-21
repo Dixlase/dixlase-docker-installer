@@ -37,6 +37,27 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose config --quiet
 
+      # A command we give the operator runs as the site's user. Run as the
+      # container's default root, artisan and composer leave root-owned files
+      # that the next www-data process (php-fpm, the scheduler, a core update
+      # from the admin panel) cannot write (#118). The scripts' own calls are
+      # not checked: setup.sh and update.sh hand html/ back to www-data at
+      # their end. CHANGELOGs record what was said at the time.
+      - name: Commands given to operators run as www-data
+        run: |
+          set -e
+          pattern='docker compose exec( -T)? dixlase\.test (php|composer)'
+          found=$(
+            { grep -nE "$pattern" --include='*.md' -r . --exclude='CHANGELOG*' --exclude='CLAUDE*' || true
+              grep -nE "^[[:space:]]*echo .*$pattern" setup.sh update.sh reset.sh || true; }
+          )
+          if [ -n "$found" ]; then
+            echo "These run artisan or composer as root; add -u www-data:" >&2
+            printf '%s\n' "$found" >&2
+            exit 1
+          fi
+          echo "OK: every command given to operators runs as www-data."
+
       - name: The database image is pinned, not floating
         run: |
           set -e
