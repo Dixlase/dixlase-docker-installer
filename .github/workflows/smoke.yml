@@ -673,7 +673,7 @@ jobs:
         run: |
           set -e
           docker compose exec -T \
-            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9" \
+            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9!" \
             dixlase.test php artisan dls:install \
               --no-interaction --force \
               --site-name="Smoke test" \
@@ -984,7 +984,7 @@ jobs:
         run: |
           set -e
           docker compose exec -T -u www-data -e HOME=/tmp \
-            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9" \
+            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9!" \
             dixlase.test php artisan dls:install \
               --no-interaction --force \
               --site-name="Smoke test" \
@@ -1167,7 +1167,7 @@ jobs:
         run: |
           set -e
           docker compose exec -T \
-            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9" \
+            -e DIXLASE_ADMIN_PASSWORD="Ci$(openssl rand -hex 12)9!" \
             dixlase.test php artisan dls:install \
               --no-interaction --force \
               --site-name="Octane smoke test" \
